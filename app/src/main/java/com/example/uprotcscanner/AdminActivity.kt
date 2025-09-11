@@ -66,52 +66,43 @@ class AdminActivity : AppCompatActivity() {
 
     private fun setupPATTables() {
         val today = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
-        val orderedCompanies = listOf("Honor", "Alpha", "Bravo")
 
-        orderedCompanies.forEach { company ->
+        val tableMap = mapOf(
+            "Honor" to findViewById<TableLayout>(R.id.tableHonor),
+            "Alpha" to findViewById(R.id.tableAlpha),
+            "Bravo" to findViewById(R.id.tableBravo)
+        )
+
+        tableMap.forEach { (company, table) ->
             val units = companyUnits[company] ?: return@forEach
 
-            val table = TableLayout(this).apply {
-                isStretchAllColumns = true
-                setPadding(0, 10, 0, 30)
-                showDividers = TableLayout.SHOW_DIVIDER_MIDDLE
-                dividerDrawable = resources.getDrawable(android.R.drawable.divider_horizontal_bright, null)
+            // Header row
+            val headerRow = TableRow(this).apply {
+                val headerText = TextView(this@AdminActivity).apply {
+                    text = company
+                    setTypeface(typeface, Typeface.BOLD)
+                    setBackgroundColor("#5B1111".toColorInt())
+                    setTextColor(Color.WHITE)
+                    gravity = Gravity.CENTER
+                    setPadding(8, 8, 8, 8)
+                }
+                headerText.layoutParams = TableRow.LayoutParams().apply { span = 4 }
+                addView(headerText)
             }
-
-            // Header
-            val headerRow = TableRow(this)
-            val headerText = TextView(this).apply {
-                text = company
-                setTypeface(typeface, Typeface.BOLD)
-                setBackgroundColor("#5B1111".toColorInt())
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER
-                setPadding(8, 8, 8, 8)
-            }
-            headerText.layoutParams = TableRow.LayoutParams().apply { span = 4 }
-            headerRow.addView(headerText)
             table.addView(headerRow)
 
-            // Map to track row references for updating
             val unitRows = mutableMapOf<String, TableRow>()
 
-            // Add placeholder rows for each unit
             units.forEach { unit ->
                 val row = createRow(unit, 0, 0, 0, false, unitColors[unit] ?: Color.BLACK)
-                unitRows[unit] = row
                 table.addView(row)
+                unitRows[unit] = row
 
                 attachListeners(company, unit, today) { present, absent, total ->
-                    // Update row for this unit
                     updateRow(unitRows[unit], unit, present, absent, total)
 
-                    // Recalculate totals
-                    val totals = unitRows.values.map { extractRowData(it) }
-                    val totalPresent = totals.sumOf { it.first }
-                    val totalAbsent = totals.sumOf { it.second }
-                    val totalCount = totals.sumOf { it.third }
-
                     // Update totals row
+                    val totals = unitRows.values.map { extractRowData(it) }
                     val totalRow = if (table.childCount > units.size + 1) {
                         table.getChildAt(table.childCount - 1) as TableRow
                     } else {
@@ -119,13 +110,18 @@ class AdminActivity : AppCompatActivity() {
                         table.addView(newRow)
                         newRow
                     }
-                    updateRow(totalRow, "Total", totalPresent, totalAbsent, totalCount)
+                    updateRow(
+                        totalRow,
+                        "Total",
+                        totals.sumOf { it.first },
+                        totals.sumOf { it.second },
+                        totals.sumOf { it.third }
+                    )
                 }
             }
-
-            mainLayout.addView(table)
         }
     }
+
 
 
 

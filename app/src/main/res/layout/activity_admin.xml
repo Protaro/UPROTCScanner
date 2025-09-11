@@ -43,6 +43,7 @@
             android:id="@+id/idEdtLRN"
             android:layout_width="match_parent"
             android:layout_height="48dp"
+            android:autofillHints=""
             android:hint="LRN"
             android:inputType="number"
             android:padding="10dp"/>
@@ -51,6 +52,7 @@
             android:id="@+id/idEdtName"
             android:layout_width="match_parent"
             android:layout_height="48dp"
+            android:autofillHints=""
             android:hint="Name"
             android:inputType="textPersonName"
             android:padding="10dp"/>
@@ -59,6 +61,7 @@
             android:id="@+id/idEdtUnit"
             android:layout_width="match_parent"
             android:layout_height="48dp"
+            android:autofillHints=""
             android:hint="Unit"
             android:inputType="text"
             android:padding="10dp"/>
@@ -88,8 +91,6 @@
         android:id="@+id/scrollViewPAT"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:fillViewport="true"
-        android:padding="8dp"
         app:layout_constraintTop_toBottomOf="@id/inputLayout"
         app:layout_constraintBottom_toTopOf="@id/fabScan"
         app:layout_constraintStart_toStartOf="parent"
@@ -99,15 +100,42 @@
             android:id="@+id/mainLayoutAdmin"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"/>
+            android:orientation="vertical">
 
+            <!-- Company Table Scaffolds -->
+            <TableLayout
+                android:id="@+id/tableHonor"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:stretchColumns="*"
+                android:divider="@android:drawable/divider_horizontal_bright"
+                android:showDividers="middle"/>
+
+            <TableLayout
+                android:id="@+id/tableAlpha"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:stretchColumns="*"
+                android:divider="@android:drawable/divider_horizontal_bright"
+                android:showDividers="middle"/>
+
+            <TableLayout
+                android:id="@+id/tableBravo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:stretchColumns="*"
+                android:divider="@android:drawable/divider_horizontal_bright"
+                android:showDividers="middle"/> XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+        </LinearLayout>
     </androidx.core.widget.NestedScrollView>
+
 
     <!-- Floating Action Button for QR Scan -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/fabScan"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:contentDescription="QR Scanner button"
         android:src="@drawable/baseline_qr_code_scanner_100"
         android:tint="@android:color/white"
         app:backgroundTint="@color/white"
