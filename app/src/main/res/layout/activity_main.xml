@@ -65,7 +65,7 @@
             android:id="@+id/idEdtLRN"
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:hint="LRN"
+            android:hint="Student Number"
             android:inputType="textPersonName"
             android:padding="10dp" />
 
@@ -108,7 +108,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:padding="8dp"
-                    android:text="Name"
+                    android:text="Unit"
                     android:textColor="@android:color/white"
                     android:textStyle="bold" />
 
@@ -116,7 +116,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:padding="8dp"
-                    android:text="LRN"
+                    android:text="Name"
                     android:textColor="@android:color/white"
                     android:textStyle="bold" />
 

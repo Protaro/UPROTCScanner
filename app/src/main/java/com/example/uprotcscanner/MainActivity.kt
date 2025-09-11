@@ -1,7 +1,5 @@
 package com.example.uprotcscanner
 
-import android.app.Activity
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
@@ -17,15 +15,27 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
+import com.google.firebase.firestore.SetOptions
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@Suppress("DEPRECATION")
 class MainActivity : AppCompatActivity() {
+
+    // Store LRNs (or fallback keys) to prevent duplicates
+    private val addedRows = mutableSetOf<String>()
+
+    // Mapping LRN -> name (existing)
+    private val studentMap = mutableMapOf<String, String>()
+
+    // NEW: mapping LRN -> unit (resolves your "unitMap" unresolved reference)
+    private val lrnToUnit = mutableMapOf<String, String>()
+
+    private var lastResetDate: String = ""
 
     private lateinit var tableLayout: TableLayout
     private lateinit var editTextName: AutoCompleteTextView
@@ -35,11 +45,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnClear: Button
     private lateinit var sharedPreferences: android.content.SharedPreferences
     private lateinit var firestore: FirebaseFirestore
+
     private lateinit var nameAdapter: ArrayAdapter<String>
     private lateinit var lrnAdapter: ArrayAdapter<String>
     private var userEmail: String = ""
     private var userCollection: String = ""
-    private val studentMap = mutableMapOf<String, String>()
+    private val firestoreListenerMap = mutableMapOf<String, com.google.firebase.firestore.ListenerRegistration>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,21 +59,28 @@ class MainActivity : AppCompatActivity() {
         window.statusBarColor = ContextCompat.getColor(this, R.color.my_primary)
 
         firestore = FirebaseFirestore.getInstance()
-        sharedPreferences = getSharedPreferences("UserPrefs", Context.MODE_PRIVATE)
+        sharedPreferences = getSharedPreferences("UserPrefs", MODE_PRIVATE)
 
         userEmail = sharedPreferences.getString("user_email", "") ?: ""
+
+        // Redirect admin
+        if (userEmail.contains("admin@rotc.com")) {
+            Log.d("MainActivity", "User is admin, redirecting to AdminActivity.")
+            startActivity(Intent(this, AdminActivity::class.java))
+            finish()
+            return
+        }
+
         userCollection = when {
             userEmail.contains("alpha@rotc.com") -> "Alpha"
             userEmail.contains("bravo@rotc.com") -> "Bravo"
-            userEmail.contains("hhs@rotc.com") -> "HHS"
-            userEmail.contains("admin@rotc.com") -> "Admin"
+            userEmail.contains("honor@rotc.com") -> "Honor"
             else -> "Default"
         }
-        Log.d("SharedPreferences", "Stored email: ${sharedPreferences.getString("user_email", "Not found")}")
+
         Log.d("MainActivity", "User Collection: $userCollection")
-        Log.d("Firestore", "Using collection: $userCollection")
 
-
+        // Initialize UI
         tableLayout = findViewById(R.id.idTableLayoutAttendance)
         editTextName = findViewById(R.id.idEdtName)
         editTextLRN = findViewById(R.id.idEdtLRN)
@@ -74,14 +92,57 @@ class MainActivity : AppCompatActivity() {
         lrnAdapter = ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line)
         editTextName.setAdapter(nameAdapter)
         editTextLRN.setAdapter(lrnAdapter)
-
-        // Set numeric keyboard for LRN input
         editTextLRN.inputType = android.text.InputType.TYPE_CLASS_NUMBER
 
         fetchAutofillSuggestions()
         setupLogoutButton()
         setupEventListeners()
-        restoreTableData()
+        setupAttendanceListener()   // Firestore real-time listener
+        fetchAttendanceFromFirestore(showToast = false) // Initial load silently
+        scheduleMidnightReset()
+
+        lastResetDate = sharedPreferences.getString("last_reset_date", "") ?: ""
+        val today = getCurrentDate()
+
+        if (today != lastResetDate) {
+            resetAttendanceTable()
+            sharedPreferences.edit {
+                putString("last_reset_date", today)
+            }
+        }
+    }
+
+    private val resetHandler = android.os.Handler()
+    private val resetRunnable = Runnable {
+        resetAttendanceTable()
+        val today = getCurrentDate()
+        sharedPreferences.edit {
+            putString("last_reset_date", today)
+        }
+        scheduleMidnightReset() // reschedule for the next midnight
+    }
+
+    private fun scheduleMidnightReset() {
+        val now = java.util.Calendar.getInstance()
+        val midnight = java.util.Calendar.getInstance().apply {
+            add(java.util.Calendar.DAY_OF_YEAR, 1)
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val delay = midnight.timeInMillis - now.timeInMillis
+        resetHandler.postDelayed(resetRunnable, delay)
+    }
+
+    private fun resetAttendanceTable() {
+        // Clear all rows except header
+        val headerCount = 1
+        while (tableLayout.childCount > headerCount) {
+            tableLayout.removeViewAt(headerCount)
+        }
+        addedRows.clear()
+        Toast.makeText(this, "Attendance reset for new day", Toast.LENGTH_SHORT).show()
     }
 
     private fun fetchAutofillSuggestions() {
@@ -89,15 +150,14 @@ class MainActivity : AppCompatActivity() {
             firestore.collection(userCollection).get()
                 .addOnSuccessListener { documents ->
                     studentMap.clear()
+                    lrnToUnit.clear()
                     for (document in documents) {
                         val lrn = document.id
-                        val name = document.getString("Name") ?: ""
-                        if (name.isNotEmpty()) {
-                            studentMap[lrn] = name
-                        }
+                        val name = document.getString("name") ?: ""
+                        val unit = document.getString("unit") ?: ""
+                        if (name.isNotEmpty()) studentMap[lrn] = name
+                        if (unit.isNotEmpty()) lrnToUnit[lrn] = unit
                     }
-
-                    Log.d("Firestore", "Fetched students: $studentMap")
                     nameAdapter.clear()
                     nameAdapter.addAll(studentMap.values)
                     lrnAdapter.clear()
@@ -111,11 +171,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupLogoutButton() {
         findViewById<Button>(R.id.btnLogout).setOnClickListener {
-            Toast.makeText(this, "Logging out...", Toast.LENGTH_SHORT).show()
-            sharedPreferences.edit().apply {
+            sharedPreferences.edit {
                 putBoolean("isLoggedIn", false)
                 putLong("logTime", 0)
-                apply()
             }
             startActivity(Intent(this, LoginActivity::class.java))
             finish()
@@ -131,19 +189,40 @@ class MainActivity : AppCompatActivity() {
         btnAddRow.setOnClickListener {
             val name = editTextName.text.toString().trim()
             val lrn = editTextLRN.text.toString().trim()
-            if (name.isNotEmpty() && lrn.matches(Regex("\\d{9}")) && studentMap[lrn] == name) {
-                addRowToTable(name, lrn)
-                addAttendanceToFirestore(lrn)
-                editTextName.text.clear()
-                editTextLRN.text.clear()
-            } else {
-                Toast.makeText(this, "Invalid name or LRN", Toast.LENGTH_SHORT).show()
+
+            if (name.isEmpty() || lrn.isEmpty()) {
+                Toast.makeText(this, "Enter both LRN and Name", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
             }
+
+            if (studentMap[lrn] != name) {
+                Toast.makeText(this, "Name and LRN don’t match records", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            // check uniqueness via LRN
+            if (addedRows.contains(lrn)) {
+                Toast.makeText(this, "Cadet already added today", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            val timestamp = getCurrentTimestamp()
+            val unit = lrnToUnit[lrn] ?: "Unknown"
+
+            // Add locally (offline-first) and mark LRN as added
+            addRowToTable(lrn, unit, name, timestamp)
+            addedRows.add(lrn)
+
+            // Persist to Firestore (listener will ignore duplicate because of addedRows)
+            addAttendanceToFirestore(lrn, name, unit, timestamp)
+
+            editTextName.text.clear()
+            editTextLRN.text.clear()
         }
 
         btnClear.setOnClickListener {
-            editTextName.text.clear()
             editTextLRN.text.clear()
+            editTextName.text.clear()
         }
 
         editTextLRN.setOnItemClickListener { _, _, position, _ ->
@@ -160,90 +239,153 @@ class MainActivity : AppCompatActivity() {
 
     private val scannerLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == Activity.RESULT_OK) {
-                val scannedData = result.data?.getStringExtra("SCAN_RESULT")
-                scannedData?.let { handleScannedData(it) }
+            if (result.resultCode == RESULT_OK) {
+                result.data?.getStringExtra("SCAN_RESULT")?.let { handleScannedData(it) }
             }
         }
 
     private fun handleScannedData(scannedData: String) {
-        studentMap[scannedData]?.let { name ->
-            editTextName.setText(name)
-            editTextLRN.setText(scannedData)
-        }
-    }
-
-    // Function to save table data locally
-    private fun saveTableData() {
-        val tableData = mutableListOf<Map<String, String>>()
-
-        for (i in 1 until tableLayout.childCount) {
-            val row = tableLayout.getChildAt(i) as? TableRow
-            row?.let {
-                val name = (row.getChildAt(0) as TextView).text.toString()
-                val lrn = (row.getChildAt(1) as TextView).text.toString()
-                val timestamp = (row.getChildAt(2) as TextView).text.toString()
-
-                tableData.add(mapOf("name" to name, "lrn" to lrn, "timestamp" to timestamp))
-            }
-        }
-
-        val editor = sharedPreferences.edit()
-        editor.putString("attendance_data", Gson().toJson(tableData))
-        editor.putString("last_saved_date", getCurrentDate()) // Store date to clear next day
-        editor.apply()
-    }
-
-    // Function to restore table data
-    private fun restoreTableData() {
-        val savedDate = sharedPreferences.getString("last_saved_date", "")
-        val currentDate = getCurrentDate()
-        if (savedDate != currentDate) {
-            // If a new day has started, clear the stored data
-            sharedPreferences.edit().remove("attendance_data").apply()
+        val parts = scannedData.split(",")
+        if (parts.size != 3) {
+            Toast.makeText(this, "QR code format invalid", Toast.LENGTH_SHORT).show()
             return
         }
 
-        val json = sharedPreferences.getString("attendance_data", null)
-        if (!json.isNullOrEmpty()) {
-            val type = object : TypeToken<List<Map<String, String>>>() {}.type
-            val tableData: List<Map<String, String>> = Gson().fromJson(json, type)
+        val lrn = parts[0].trim()
+        val name = parts[1].trim()
+        val unit = parts[2].trim()
 
-            for (entry in tableData) {
-                addRowToTable(entry["name"] ?: "", entry["lrn"] ?: "", entry["timestamp"] ?: "")
+        if (studentMap[lrn] == name) {
+            // Prevent duplicate scans for same LRN today
+            if (addedRows.contains(lrn)) {
+                Toast.makeText(this, "Cadet already scanned today", Toast.LENGTH_SHORT).show()
+                return
             }
+
+            val timestamp = getCurrentTimestamp()
+
+            // Add locally and mark LRN as added (offline-first)
+            addRowToTable(lrn, unit, name, timestamp)
+            addedRows.add(lrn)
+
+            // Persist to Firestore
+            addAttendanceToFirestore(lrn, name, unit, timestamp)
+        } else {
+            Toast.makeText(this, "Invalid QR data", Toast.LENGTH_SHORT).show()
         }
     }
 
-    // Modify addRowToTable to include timestamp
-    private fun addRowToTable(name: String, lrn: String, timestamp: String = getCurrentTimestamp()) {
-        val tableRow = TableRow(this)
-        tableRow.addView(createTextView(name))
-        tableRow.addView(createTextView(lrn))
-        tableRow.addView(createTextView(timestamp))
-        tableLayout.addView(tableRow)
+    // Now includes LRN so Firestore documents store it
+    private fun addAttendanceToFirestore(lrn: String, name: String, unit: String, timestamp: String) {
+        val currentDate = getCurrentDate()
+        val data = mapOf(
+            "lrn" to lrn,
+            "name" to name,
+            "unit" to unit,
+            "timestamp" to timestamp
+        )
 
-        saveTableData() // Save data every time a row is added
+        val batchCollections = listOf("$userCollection Attendance", "$unit Attendance")
+        for (col in batchCollections) {
+            firestore.collection(col).document(currentDate)
+                .set(mapOf(timestamp to data), SetOptions.merge())
+        }
     }
 
-    // Function to get the current date (YYYY-MM-DD)
-    private fun getCurrentDate(): String {
-        return SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+    private fun setupAttendanceListener() {
+        val attendanceCollection = "$userCollection Attendance"
+        val listener = firestore.collection(attendanceCollection)
+            .document(getCurrentDate())
+            .addSnapshotListener { snapshot, _ ->
+                if (snapshot != null && snapshot.exists()) {
+                    val data = snapshot.data ?: return@addSnapshotListener
+                    for ((_, entryAny) in data) {
+                        val entry = entryAny as? Map<*, *> ?: continue
+                        val unit = entry["unit"]?.toString() ?: "Unknown"
+                        val name = entry["name"]?.toString() ?: "Unknown"
+                        val timestamp = entry["timestamp"]?.toString() ?: getCurrentTimestamp()
+
+                        // Prefer stored LRN; fallback to lookup by name or a composite key
+                        val lrnValue = entry["lrn"]?.toString()
+                            ?: studentMap.entries.find { it.value == name }?.key
+                            ?: "$unit|$name"
+
+                        // addRowToTable will ignore duplicates using addedRows
+                        addRowToTable(lrnValue, unit, name, timestamp)
+                    }
+                }
+            }
+        firestoreListenerMap[attendanceCollection] = listener
     }
 
-    private fun addAttendanceToFirestore(lrn: String) {
-        val currentDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
-        val timestamp = getCurrentTimestamp()
+    private fun fetchAttendanceFromFirestore(showToast: Boolean) {
+        val currentDate = getCurrentDate()
         val attendanceCollection = "$userCollection Attendance"
 
+        // Clear old rows except header
+        val headerCount = 1
+        while (tableLayout.childCount > headerCount) {
+            tableLayout.removeViewAt(headerCount)
+        }
+
+        // When doing a full refresh, clear addedRows so we rebuild properly.
+        // Note: this will allow re-adding rows from Firestore; if you want to preserve offline-only rows, handle differently.
+        addedRows.clear()
+
         firestore.collection(attendanceCollection).document(currentDate)
-            .update(timestamp, lrn)
-            .addOnFailureListener {
-                firestore.collection(attendanceCollection).document(currentDate)
-                    .set(mapOf(timestamp to lrn))
+            .get()
+            .addOnSuccessListener { document ->
+                if (document != null && document.exists()) {
+                    val data = document.data ?: emptyMap<String, Any>()
+                    for ((_, entryAny) in data) {
+                        val entry = entryAny as? Map<*, *> ?: continue
+                        val unit = entry["unit"]?.toString() ?: "Unknown"
+                        val name = entry["name"]?.toString() ?: "Unknown"
+                        val timestamp = entry["timestamp"]?.toString() ?: getCurrentTimestamp()
+                        val lrnValue = entry["lrn"]?.toString()
+                            ?: studentMap.entries.find { it.value == name }?.key
+                            ?: "$unit|$name"
+
+                        addRowToTable(lrnValue, unit, name, timestamp)
+                    }
+                    if (showToast) Toast.makeText(this, "Attendance refreshed", Toast.LENGTH_SHORT).show()
+                } else if (showToast) {
+                    Toast.makeText(this, "No attendance for today yet", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .addOnFailureListener { e ->
+                if (showToast) Toast.makeText(this, "Error loading attendance: ${e.message}", Toast.LENGTH_SHORT).show()
             }
     }
 
+    // Now requires LRN (or fallback key) to deduplicate
+    private fun addRowToTable(lrn: String, unit: String, name: String, timestamp: String) {
+        // dedupe by LRN (or fallback key)
+        if (addedRows.contains(lrn)) return
+
+        val row = TableRow(this).apply {
+            addView(createTextView(unit))
+            addView(createTextView(name))
+            addView(createTextView(timestamp))
+        }
+
+        val timestampFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+        val newTime = timestampFormat.parse(timestamp) ?: Date()
+
+        // Find proper index (after header row at index 0)
+        var insertIndex = 1
+        while (insertIndex < tableLayout.childCount) {
+            val existingRow = tableLayout.getChildAt(insertIndex) as? TableRow ?: break
+            val existingTimestamp = (existingRow.getChildAt(2) as TextView).text.toString()
+            val existingTime = timestampFormat.parse(existingTimestamp) ?: Date()
+
+            if (newTime.before(existingTime)) break
+            insertIndex++
+        }
+
+        tableLayout.addView(row, insertIndex)
+        addedRows.add(lrn)
+    }
 
     private fun createTextView(text: String) = TextView(this).apply {
         this.text = text
@@ -251,7 +393,17 @@ class MainActivity : AppCompatActivity() {
         gravity = Gravity.CENTER
     }
 
+    private fun getCurrentDate(): String {
+        return SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+    }
+
     private fun getCurrentTimestamp(): String {
-        return SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
+        return SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        firestoreListenerMap.values.forEach { it.remove() }
+        resetHandler.removeCallbacks(resetRunnable)
     }
 }

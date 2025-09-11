@@ -2,7 +2,7 @@
 gson = "2.8.9"
 androidx-camera = "1.4.0-alpha02"
 guava = "31.1-android"
-agp = "8.8.0"
+agp = "8.12.1"
 kotlin = "2.0.0"
 coreKtx = "1.15.0"
 junit = "4.13.2"
@@ -24,8 +24,10 @@ firebaseFirestoreKtx = "25.1.2"
 playServicesMlkitBarcodeScanning = "18.3.1"
 cameraView = "1.4.1"
 cameraLifecycle = "1.4.1"
+swiperefreshlayout = "1.2.0-alpha01"
 
 [libraries]
+androidx-swiperefreshlayout = { module = "androidx.swiperefreshlayout:swiperefreshlayout", version.ref = "swiperefreshlayout" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 androidx-camera-core = { group = "androidx.camera", name = "camera-core", version.ref = "androidx-camera" }
 androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "androidx-camera" }

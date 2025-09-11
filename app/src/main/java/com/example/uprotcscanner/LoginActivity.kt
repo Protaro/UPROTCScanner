@@ -30,7 +30,7 @@ class LoginActivity : AppCompatActivity() {
         private const val UP_ROTC = "UserPrefs"
         private const val REMEMBERED_EMAIL = "remembered_email"
         private const val USER_EMAIL = "user_email"
-        private const val IS_LOGGED_IN = "isLoggedIn"
+        const val IS_LOGGED_IN = "isLoggedIn"
     }
 
     @SuppressLint("ClickableViewAccessibility")

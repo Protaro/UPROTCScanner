@@ -59,6 +59,7 @@ dependencies {
     implementation(libs.androidx.activity)
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore.ktx)
+    implementation(libs.androidx.swiperefreshlayout)
     implementation(libs.play.services.mlkit.barcode.scanning)
     implementation(libs.androidx.camera.view)
     implementation(libs.androidx.camera.lifecycle)
