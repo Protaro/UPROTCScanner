@@ -84,6 +84,15 @@
             android:backgroundTint="@color/my_primary"
             android:text="Log Attendance"
             android:textColor="@android:color/white" />
+        <Button
+            android:id="@+id/idBtnLogDemerits"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Log Demerits"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="@color/my_primary"
+            android:textColor="@android:color/white" />
+
     </LinearLayout>
 
     <!-- Scrollable Attendance Table -->

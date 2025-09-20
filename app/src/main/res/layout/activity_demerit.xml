@@ -1,0 +1,79 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:orientation="vertical"
+        android:gravity="center_horizontal"
+        android:padding="16dp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <!-- Overlay container -->
+        <FrameLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content">
+
+            <!-- Human figure -->
+            <ImageView
+                android:id="@+id/personDiagram"
+                android:layout_width="301dp"
+                android:layout_height="517dp"
+                android:src="@drawable/outline_man_24"
+                android:scaleType="fitXY"
+                android:contentDescription="Person Diagram" />
+
+            <!-- Overlay checkboxes -->
+            <CheckBox
+                android:id="@+id/checkboxHair"
+                android:text="Hair"
+                android:background="@drawable/demerit_checkbox_selector"
+                android:textColor="@android:color/white"
+                android:layout_width="80dp"
+                android:layout_height="40dp"
+                android:layout_marginTop="20dp"
+                android:layout_marginLeft="100dp" />
+
+            <CheckBox
+                android:id="@+id/checkboxShirt"
+                android:text="Shirt"
+                android:background="@drawable/demerit_checkbox_selector"
+                android:textColor="@android:color/white"
+                android:layout_width="80dp"
+                android:layout_height="40dp"
+                android:layout_marginTop="150dp"
+                android:layout_marginLeft="90dp" />
+
+            <CheckBox
+                android:id="@+id/checkboxPants"
+                android:text="Pants"
+                android:background="@drawable/demerit_checkbox_selector"
+                android:textColor="@android:color/white"
+                android:layout_width="80dp"
+                android:layout_height="40dp"
+                android:layout_marginTop="350dp"
+                android:layout_marginLeft="90dp" />
+
+            <!-- Add other boxes (Nails, Nameplate, etc.) with different margins -->
+
+        </FrameLayout>
+
+        <!-- Display number of demerits -->
+        <TextView
+            android:id="@+id/txtDemeritCount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Demerits: 0"
+            android:textSize="20sp"
+            android:layout_marginTop="20dp" />
+
+        <!-- Back button -->
+        <Button
+            android:id="@+id/btnBackToMain"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Back to Main"
+            android:layout_marginTop="20dp" />
+
+    </LinearLayout>
+</ScrollView>

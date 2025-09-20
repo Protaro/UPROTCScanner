@@ -37,6 +37,7 @@ class MainActivity : AppCompatActivity() {
 
     private var lastResetDate: String = ""
 
+    private lateinit var btnLogDemerits: Button
     private lateinit var tableLayout: TableLayout
     private lateinit var editTextName: AutoCompleteTextView
     private lateinit var editTextLRN: AutoCompleteTextView
@@ -93,6 +94,8 @@ class MainActivity : AppCompatActivity() {
         editTextName.setAdapter(nameAdapter)
         editTextLRN.setAdapter(lrnAdapter)
         editTextLRN.inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        btnLogDemerits = findViewById(R.id.idBtnLogDemerits)
+
 
         fetchAutofillSuggestions()
         setupLogoutButton()
@@ -185,6 +188,12 @@ class MainActivity : AppCompatActivity() {
             val intent = Intent(this, ScannerActivity::class.java)
             scannerLauncher.launch(intent)
         }
+
+        btnLogDemerits.setOnClickListener {
+            val intent = Intent(this, DemeritActivity::class.java)
+            startActivity(intent)
+        }
+
 
         btnAddRow.setOnClickListener {
             val name = editTextName.text.toString().trim()
