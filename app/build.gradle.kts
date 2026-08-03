@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "com.example.uprotcscanner"
+    namespace = "com.uprotcscanner"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.example.uprotcscanner"
+        applicationId = "com.uprotcscanner"
         minSdk = 24
         targetSdk = 35
         versionCode = 1
@@ -57,8 +57,11 @@ dependencies {
     implementation(libs.androidx.lifecycle.livedata.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.activity)
-    implementation(libs.firebase.auth)
-    implementation(libs.firebase.firestore.ktx)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.analytics)
+    implementation(libs.firebase.firestore)
+    implementation(libs.androidx.viewpager2)
+    implementation(libs.androidx.fragment.ktx)
     implementation(libs.androidx.swiperefreshlayout)
     implementation(libs.play.services.mlkit.barcode.scanning)
     implementation(libs.androidx.camera.view)

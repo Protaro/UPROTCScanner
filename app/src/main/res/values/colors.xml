@@ -4,5 +4,6 @@
     <color name="white">#FFFFFFFF</color>
 
     <color name="my_primary">#5B1111</color>
+    <color name="my_primary_dark">#3D0B0B</color>
     <color name="my_secondary">#00850A</color>
 </resources>

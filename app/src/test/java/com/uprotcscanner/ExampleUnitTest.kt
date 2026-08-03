@@ -1,4 +1,4 @@
-package com.example.uprotcscanner
+package com.uprotcscanner
 
 import org.junit.Test
 
